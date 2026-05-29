@@ -2,7 +2,7 @@
 
 **Comprehensive system documentation for the Hermes Agent orchestrator.**
 
-Hermes is a multi-agent orchestration platform built by **Nous Research**. This repository documents the specific instance running on DeepSeek V4, connected via Telegram, with access to files, browser, terminal, GitHub, MCP servers, and 60+ domain-specific skills.
+Hermes is a multi-agent orchestration platform built by **Nous Research**. This repository documents the specific instance running on DeepSeek V4 Flash, connected via Telegram, with access to files, browser, terminal, GitHub, MCP servers, and 60+ domain-specific skills.
 
 ## Core Identity
 
@@ -18,7 +18,7 @@ Hermes is a multi-agent orchestration platform built by **Nous Research**. This 
 | **Node.js** | 20.19.2 |
 | **Max Tool Turns** | 90 per session |
 | **Session Timeout** | 1800s gateway, 600s clarify |
-| **Memory** | ~2.2KB persistent key-value store, injected every turn |
+| **Memory** | 2,200 chars (~2.2KB) persistent key-value store, injected every turn |
 
 ## High-Level Architecture
 
@@ -141,6 +141,6 @@ hermes-system-map/
 | Delegation | 3 parallel subagents, isolated contexts | Max spawn depth 1 (no nesting) |
 | Scheduled tasks | Cron jobs with Hermes agent loop | No persistent queue persistence |
 | Web research | Browser navigation, search, extraction | Browser can be slow; .app TLD blocked |
-| Memory | 2.2KB persistent key-value | Tiny — fills fast with a few long entries |
+| Memory | 2,200 chars persistent key-value | Tiny — fills fast with a few long entries (see H1 policy) |
 | Skills | 60+ domain-specific | Must be loaded explicitly; not auto-selected |
 | Vision | Auxiliary model (auto-detected) | Not native — extra hop, increased latency |

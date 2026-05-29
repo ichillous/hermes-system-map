@@ -13,7 +13,7 @@ This Hermes instance operates as a **single-agent orchestrator** — one primary
 ### delegate_task — Parallel Subagents
 
 ```
-Parent Agent (DeepSeek V4)
+Parent Agent (DeepSeek V4 Flash)
      │
      ├── delegate_task(subagent-1) ── isolated context ── result summary
      ├── delegate_task(subagent-2) ── isolated context ── result summary

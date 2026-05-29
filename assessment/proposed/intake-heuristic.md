@@ -76,4 +76,4 @@ If the intake protocol introduces over-delegation (too many subagents on tasks t
 
 ## Cost
 
-A few hundred tokens added to every system prompt. At DeepSeek V4 pricing this is negligible per session; the wall-clock saving on multi-repo tasks (40–60% per Hermes's own estimate) dwarfs it.
+A few hundred tokens added to every system prompt. At DeepSeek V4 Flash pricing this is negligible per session; the wall-clock saving on multi-repo tasks (40–60% per Hermes's own estimate) dwarfs it.

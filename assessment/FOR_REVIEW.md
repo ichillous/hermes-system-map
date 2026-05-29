@@ -35,7 +35,7 @@ Hermes is a **single-agent orchestrator** running on **DeepSeek V4 Flash** via a
 
 ### 2. Memory is at 99% Capacity — Needs Strategy
 
-Memory (2.2KB) is injected every turn. It's nearly full with a mix of durable facts and stale procedural notes. I can't save new facts until I prune.
+Memory (2,200 chars, currently 2,187 used = 99%) is injected every turn. It's nearly full with a mix of durable facts and stale procedural notes. I can't save new facts until I prune.
 
 **Question for reviewer:** What memory strategy would you recommend? Categories with TTLs? Move all procedural content to skills and keep only user preferences? What's the ideal split?
 
