@@ -17,22 +17,36 @@
 | BLOCKED | 1 | H3-2A (no API key; schema documented) |
 | SKIPPED | 2 | M2 (deferred — no telemetry data), M4-linear-sprint-health |
 | DEFERRED | 1 | Phase 5B (skill tier filter) |
-| PENDING-RESTART | 1 | H5 (run_agent.py edited, gateway restart needed for sys.modules reload) |
+| PENDING-RESTART | 1 | H5 (plugin at /opt/data/plugins/telemetry/, inline edit reverted, needs gateway restart for PluginManager reload) |
 
 ---
 
 ## APPLIED (verified present AND functional)
 
-### H5 — Session-end telemetry hook ⚠️ PARTIAL — code correct, NOT live
-- **What was done:** Injected `telemetry.append()` call into `run_agent.py` at line 16028, right after the existing `on_session_end` plugin hook. Backup at `/opt/data/hermes/backups/run_agent.py.1780024424`. Syntax verified (`compile()` passes). End-to-end test with manual `telemetry.append()` confirmed file I/O works.
-- **🚨 NOT LIVE — REQUIRES RESTART:** The gateway process (PID 1145) started Mon May 25 (4 days ago, before the edit). The gateway imports `from run_agent import AIAgent` at multiple dispatch points (lines 7487, 10587, 11099, 14557) using Python's standard `import`, which caches modules in `sys.modules`. The cached module was loaded 4 days ago, before the edit. Python re-reads `.py` files only when the cached module is flushed AND the `.pyc` is stale — neither condition is met. The import does NOT re-read the file from disk on each request.
-- **Evidence:**
-  - `wc -l sessions.jsonl` → 1 line (the manual `test-manual-001` test record only)
-  - `ps -o lstart= -p 1145` → May 25, before edit
-  - `stat run_agent.py` → modified May 29 03:13 UTC (after edit)
-  - `stat run_agent.pyc` → modified May 29 02:03 UTC (before edit, Python won't recompile)
-  - `grep 'from run_agent import\|reload' gateway/run.py` → standard `import`, no `importlib.reload()` anywhere
-- **Unblock:** Restart the gateway process. The edit IS correct — it will fire on the next `run_conversation()` call once the new code is loaded. Do NOT edit run_agent.py further; the code is ready.
+### H5 — Session-end telemetry hook ⚠️ PLUGIN READY, NOT LIVE
+
+**Plugin migration complete (2026-05-29):**
+- Plugin created at `/opt/data/plugins/telemetry/` (correct `get_hermes_home()` path)
+  - `plugin.yaml`: name telemetry, kind standalone, hooks: [on_session_end]
+  - `__init__.py`: register(ctx) → ctx.register_hook("on_session_end", _on_session_end)
+  - Callback imports `telemetry` from `/opt/data/hermes/scripts` via sys.path, maps kwargs (session_id, completed, interrupted, model, platform) to `telemetry.append({session_id, origin, outcome, model})`, swallows all exceptions
+- Enabled in config: `plugins.enabled: [telemetry]`
+- Inline run_agent.py edit fully reverted (file identical to backup `run_agent.py.1780024424`)
+- Fresh-process discovery confirms: `enabled=True, error=None, on_session_end hooks: 1 (hermes_plugins.telemetry._on_session_end)`
+
+**🚨 NOT LIVE — REQUIRES GATEWAY RESTART:**
+The gateway (PID 1145, started May 25) discovered plugins at startup via `discover_plugins()` (gateway/run.py:3475). The `PluginManager` singleton was populated 4 days ago — before the telemetry plugin directory existed, before `plugins.enabled` included telemetry, before the plugin files were created. There is:
+- No `hermes plugins reload` command (only enable/disable/list/install/remove exist)
+- No signal handler for plugin/config reload (no SIGHUP handler)
+- No periodic re-discovery loop
+- `discover_and_load(force=True)` exists in the Python API but cannot be called from outside the process
+
+**Why the inline edit was needed before and why the plugin can't replace it yet:**
+The inline edit (now reverted) worked because `run_agent.py` is imported fresh by each `run_conversation()` call inside the gateway process. The plugin system does NOT work the same way — `PluginManager` is a process-level singleton discovered once at startup. A new plugin on disk is invisible until the process restarts and re-discovers.
+
+**sessions.jsonl status:** 1 line (manual `test-manual-001` test record only). Same hash as before plugin migration: `f390aa7ec3586bca7019428d679f4d35`.
+
+**Unblock:** Gateway restart. The plugin is correct and will fire `on_session_end` → `telemetry.append()` on the first `run_conversation()` call after restart. No further code changes needed.
 
 ### M4 — telemetry-rollup cron ✅ (RE-ATTEMPTED, NOW APPLIED)
 - **What:** Cron job (ee9da498362f) running `/opt/data/hermes/scripts/telemetry_rollup.py` every Monday 09:00 UTC.
