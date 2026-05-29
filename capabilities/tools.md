@@ -76,7 +76,7 @@ Every tool available to this Hermes agent instance, categorized by function. For
 - **⚠️ Underutilized**: Rarely used proactively. Should be first tool call when user references past work.
 
 ### `memory`
-- **What**: Persistent key-value store (~2.2KB capacity). Two targets: 'user' (profile/preferences) and 'memory' (environment facts).
+- **What**: Persistent key-value store (2,200 chars, ~2.2KB). Two targets: 'user' (profile/preferences) and 'memory' (environment facts).
 - **When**: Saving user preferences, project conventions, environment quirks, corrections.
 - **Frequency**: 0-3 per session.
 - **Limits**: 2200 character cap. Injected into EVERY turn. Currently at 99% capacity (2187 chars). Critical — needs pruning.

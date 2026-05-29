@@ -65,12 +65,111 @@ For recurring tasks that don't need an LLM, use `no_agent=true`:
 
 **Use cases:** Disk usage monitoring, deploy health checks, CI status polling, heartbeat pings.
 
-## Gap Analysis
+## Proposed Cron Jobs (M4 — specified, not just suggested)
 
-| Opportunity | Effort | Benefit |
-|------------|--------|---------|
-| **Disk/memory monitor** cron job | Low | Catch OOM and disk-full before they crash builds |
-| **Daily Linear sprint report** | Low | Morning summary of blockers and progress |
-| **Weekly stale-issue cleanup** | Low | Auto-close stale Linear issues |
-| **RSS/feed monitoring** | Medium | Competitive intelligence (blogwatcher skill exists) |
-| **Automated dependency updates** | Medium | npm outdated → PR with `npm update` |
+These three additions have the highest yield-per-minute-of-setup. Each is spec'd here so the operator can paste-and-go.
+
+### Job 2 — `telemetry-rollup` (weekly, Mon 09:00 UTC)
+
+```python
+cronjob(
+  action='create',
+  name='telemetry-rollup',
+  schedule='0 9 * * 1',
+  script='/opt/hermes/cron/telemetry_rollup.py',
+  no_agent=True,          # pure aggregation; saves LLM cost
+  deliver=None,           # default: origin chat (Telegram)
+)
+```
+
+- **What it does:** reads `/opt/data/telemetry/sessions.jsonl`, computes the H1–H5 KPIs (parallel rate, recall rate, memory util, hard-stop rate, top error kinds, loaded-but-unused skills), writes `/opt/data/telemetry/rollups/<ISO-week>.md`, rotates the live JSONL to `archive/`, prints the markdown to stdout (the cron deliver hook ships it to Telegram).
+- **Implementation:** full Python in [/assessment/proposed/telemetry-design.md](../assessment/proposed/telemetry-design.md) §4.
+- **Depends on:** H5 telemetry writer being live ≥7 days.
+- **Failure mode:** if telemetry not yet collecting, the script prints "no telemetry yet" and exits 0 — silent, no spurious alerts.
+
+### Job 3 — `disk-memory-monitor` (every 30 min, watchdog)
+
+```python
+cronjob(
+  action='create',
+  name='disk-memory-monitor',
+  schedule='*/30 * * * *',
+  script='/opt/hermes/cron/disk_memory_monitor.sh',
+  no_agent=True,           # watchdog pattern: stdout empty = OK
+)
+```
+
+Script body:
+
+```bash
+#!/usr/bin/env bash
+# /opt/hermes/cron/disk_memory_monitor.sh
+# Emits an alert ONLY if disk >80% or memory >80%. Otherwise silent.
+
+set -euo pipefail
+
+disk_pct=$(df --output=pcent /opt/data | tail -1 | tr -d ' %')
+mem_pct=$(free | awk '/^Mem:/ { printf("%.0f\n", $3/$2*100) }')
+
+alert=""
+if (( disk_pct > 80 )); then
+  alert+="DISK: /opt/data at ${disk_pct}% (>80%)\n"
+fi
+if (( mem_pct > 80 )); then
+  alert+="MEM: ${mem_pct}% (>80%)\n"
+fi
+
+if [[ -n "$alert" ]]; then
+  printf "⚠️ Hermes container resource alert\n\n%b" "$alert"
+fi
+```
+
+- **Why this matters:** OpenNext builds use ~3–4 GB out of the container's 5 GB; bottlenecks.md shows npm/Next.js build success rates at 70%/60%. Many "build failures" are actually OOM. This catches the OOM-soon condition before it crashes a build.
+- **Cost:** zero LLM tokens (watchdog mode). Two shell commands every 30 min.
+- **Tuning:** thresholds at 80%; bump to 85% if alerts become noisy, or 75% if you want earlier warning.
+
+### Job 4 — `linear-sprint-health` (daily, 08:30 UTC, LLM-driven)
+
+```python
+cronjob(
+  action='create',
+  name='linear-sprint-health',
+  schedule='30 8 * * *',
+  skills=['linear'],
+  prompt='''Query Linear for teams FORG (Forge614) and HUS (Husna).
+For each team, report:
+  - Open P0 count and titles
+  - Open P1 count
+  - In-progress count (any priority)
+  - Blocked-issue count and titles
+  - Oldest open issue (title + days-since-creation)
+
+Deliver as one Telegram message. Be terse: bullets, no preamble.
+If no P0/blockers in either team, lead with "✅ No P0 or blockers."
+
+Pitfalls (apply M3 workarounds):
+  - Linear API on .app TLD: use execute_code() + urllib.request,
+    not terminal('curl').
+  - LINEAR_API_KEY is in .env; if execute_code can't see it,
+    terminal('printenv LINEAR_API_KEY') first.
+  - Long descriptions trip the (now 200KB) max_bytes cap — omit
+    descriptions from the collection query.
+''',
+  deliver=None,           # default: Telegram
+)
+```
+
+- **Why this matters:** the operator currently checks Linear by hand. A daily summary at 08:30 is a 30-second read that surfaces blockers before they're surprises.
+- **Cost:** one LLM session per day, light tool use (~5–10 tool calls).
+- **Failure mode:** if Linear is unreachable, the job fails loudly (cron alerts) — not silent.
+
+---
+
+## Future cron candidates (lower yield, defer)
+
+| Opportunity | Effort | Benefit | Defer reason |
+|---|---|---|---|
+| **memory-audit** (quarterly) | Low | Flag stale memory entries for promotion-to-skill or deletion | Run once H5 telemetry shows memory_util_pct trending up |
+| **Weekly stale-issue cleanup** | Low | Auto-close stale Linear issues | Operator should set the staleness threshold; not a default policy |
+| **RSS/feed monitoring** | Medium | Competitive intelligence (`blogwatcher` skill exists) | Operator decides what to monitor |
+| **Automated dependency updates** | Medium | npm outdated → PR with `npm update` | High risk of breaking changes; needs human review loop first |

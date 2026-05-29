@@ -23,16 +23,15 @@
 
 ## 3. Cron Jobs (Scheduled Automation)
 
-**Current state:** 1 active job (build pipeline).
+**Current state:** 1 active job (build pipeline). **Three high-yield additions specified in M4** — see [orchestration/scheduling.md#proposed-cron-jobs-m4--specified-not-just-suggested](../orchestration/scheduling.md#proposed-cron-jobs-m4--specified-not-just-suggested).
 
-**Missed opportunities:**
-- Daily GitHub issue summary
-- Daily Linear sprint health check
-- Disk/memory/process monitoring with alerts
-- Weekly dependency update scan
-- RSS feed monitoring (blogwatcher skill exists but unused)
+After M4 ships, the cron landscape becomes:
+- `build-pipeline` (existing, hourly) — Linear-driven autonomous fixes
+- `telemetry-rollup` (M4, weekly Mon) — H5 KPI report to Telegram
+- `disk-memory-monitor` (M4, every 30m) — OOM/disk-full early warning
+- `linear-sprint-health` (M4, daily 08:30) — open P0/blockers summary
 
-**What it would take:** Create 3-5 additional cron jobs. Each is a one-time creation that runs indefinitely.
+**Deferred** (lower yield or higher risk): memory-audit, stale-issue cleanup, RSS monitoring, automated dependency updates. See M4 future-cron table for rationale.
 
 ## 4. Webhook-Triggered Automation
 

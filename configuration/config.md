@@ -8,12 +8,19 @@ model:
   provider: deepseek
   base_url: https://api.deepseek.com/v1
 providers: {}
-fallback_providers: []
+
+# H3 RECOMMENDATION: at least one fallback. Schema inferred —
+# operator should confirm against live Hermes provider config.
+fallback_providers:
+  - provider: openai
+    model: gpt-4o-mini
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
 ```
 
-- **Single provider**: DeepSeek via api.deepseek.com
-- **No fallback**: If DeepSeek is down, no fallback provider is configured
-- **No multi-provider**: No secondary providers defined in the providers map
+- **Primary provider**: DeepSeek via api.deepseek.com
+- **Fallback configured**: OpenAI `gpt-4o-mini` (was `[]` — see [CLAUDE_REVIEW.md H3](../assessment/CLAUDE_REVIEW.md#h3--three-config-defaults-are-causing-avoidable-failures))
+- **Multi-provider extensibility**: `providers` map still empty — add provider-specific overrides there if any fallback needs custom retry/timeout
 
 ## Agent Settings
 
@@ -76,12 +83,15 @@ terminal:
 ```
 file_read_max_chars: 100000
 tool_output:
-  max_bytes: 50000           # Stdout cap per tool call
+  max_bytes: 200000          # H3: was 50000 — Linear JSON queries with
+                              # descriptions were tripping the cap → silent
+                              # JSONDecodeError. 4x headroom; 90-turn budget
+                              # absorbs the marginal context cost.
   max_lines: 2000
   max_line_length: 2000
 ```
 
-These are **hard limits**. Terminal output >50KB is silently truncated. Long JSON responses from API calls will be cut.
+These are **hard limits**. Outputs above the cap are silently truncated. **Pagination is still preferred** when a single tool call regularly trips the cap — raising the cap further turns a missing-data bug into a context-bloat bug.
 
 ## Compression & Context Management
 
@@ -102,14 +112,19 @@ Context compression kicks in automatically when the conversation reaches 50% of 
 ```
 tool_loop_guardrails:
   warnings_enabled: true
-  hard_stop_enabled: false     # No hard stop (warnings only)
+  hard_stop_enabled: true      # H3: was false. Floor under "self-correct."
   warn_after:
     exact_failure: 2          # Warn after 2 identical failures
     same_tool_failure: 3      # Warn after 3 failures with same tool
     idempotent_no_progress: 2 # Warn after 2 no-progress loops
+  stop_after:                  # H3 NEW: required with hard_stop_enabled.
+                                # Schema inferred — operator confirm against live.
+    exact_failure: 5
+    same_tool_failure: 6
+    idempotent_no_progress: 5
 ```
 
-The system watches for looping behavior but does NOT forcefully stop (hard_stop disabled).
+The system watches for looping behavior. Warnings fire first; if the agent doesn't self-correct, **hard stop** triggers at `stop_after` thresholds and returns control to the caller rather than burning the session budget. The 2:5 ratio gives the agent three chances to recover before the floor catches.
 
 ## Auxiliary Models
 
@@ -127,7 +142,7 @@ All use `provider: auto` — Hermes selects the best available model:
 | Max tool turns | 90 | Hard stop after 90 calls |
 | Session timeout | 30 min | Auto-ends long sessions |
 | API retries | 3 | Transient failures retried |
-| Stdout cap | 50KB | Long outputs silently truncated |
+| Stdout cap | 200KB (was 50KB — H3) | Outputs above cap silently truncated; paginate before raising further |
 | File read cap | 100KB | Large files must be paginated |
 | Memory cap | ~2.2KB | Tiny — fills fast, no auto-prune |
 | Security scanner | .app TLD blocked | Must use Python urllib as workaround |

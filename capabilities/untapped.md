@@ -95,12 +95,12 @@ This document captures capabilities that exist but are rarely or never used. Eac
 ### 10. ML/AI Platform Skills (7 skills, all never used)
 **Current state:** vLLM, llama.cpp, HuggingFace Hub, DSPy, W&B, lm-eval-harness — all available, none used.
 
-**The gap:** This Hermes instance runs on DeepSeek V4 but could spin up alternative models locally (llama.cpp), fine-tune with DSPy, or run evaluations.
+**The gap:** This Hermes instance runs on DeepSeek V4 Flash but could spin up alternative models locally (llama.cpp), fine-tune with DSPy, or run evaluations.
 
 ### 11. Social/Media Skills (5 skills, 4 never used)
 **Current state:** Spotify, X/Twitter, GIF search, song generation — never used. YouTube content used rarely.
 
-### 12. Productivitiy/Writing Skills (8 skills, most never used)
+### 12. Productivity/Writing Skills (8 skills, most never used)
 **Current state:** Google Workspace, Notion, Airtable, Obsidian — all wired but no credentials configured.
 
 ## Summary: Where to Invest
