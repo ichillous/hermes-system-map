@@ -107,15 +107,15 @@ hermes-system-map/
 │   ├── memory.md          — What persists, what resets
 │   └── self-improvement.md — Learning loops and skill authoring
 ├── workflows/             ← Standard operating procedures
-│   ├── standard-flow.md   — The common task lifecycle
-│   ├── decision-tree.md   — How approaches are chosen
+│   ├── standard-flow.md   — The common task lifecycle, decision tree, intake heuristic
 │   ├── debugging.md       — Multi-phase root cause analysis
-│   └── deployment.md      — CI/CD and deploy orchestration
+│   └── deployment.md      — CI/CD and deploy orchestration (+ M3 pitfall block)
 ├── configuration/         ← Settings, constraints, environment
-│   ├── config.yaml        — Full config annotated
+│   ├── config.yaml        — Full config annotated (source of truth)
+│   ├── config.md          — Prose narrative version of config.yaml
 │   ├── environment.md     — OS, runtimes, network
-│   ├── guardrails.md      — Hard limits and safety constraints
-│   └── providers.md       — LLM provider configuration
+│   ├── guardrails.md      — Hard limits and safety constraints (extracted from config.md)
+│   └── providers.md       — LLM provider configuration (extracted from config.md)
 └── assessment/            ← Performance and self-critique
     ├── bottlenecks.md     — Where the system slows down
     ├── underutilization.md — Parallelism, skills, integrations not used
