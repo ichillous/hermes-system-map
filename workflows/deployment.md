@@ -57,3 +57,15 @@
 - Deployment host/platform info
 - Deployment credentials
 - Dockerfile or deployment script
+
+---
+
+## Coding subagent path (M1 — temporary fallback)
+
+The documented coding-subagent path is the `claude-code` skill (Claude Code CLI in `-p` mode). It is currently **broken** — `ANTHROPIC_API_KEY` is unset and the OAuth session has expired ([config/environment.md:36-39](../configuration/environment.md), [assessment/CLAUDE_REVIEW.md M1](../assessment/CLAUDE_REVIEW.md#m1--claude-code-path-is-broken-pick-a-route)).
+
+**Until the operator picks Option A (fix auth) or Option B (deprecate the skill), use the fallback path:**
+- Coding tasks → `delegate_task` (Hermes-native subagent with full toolset) or `codex` (OpenAI CLI, if OPENAI_API_KEY is available)
+- The subagent's prompt must include: the repo path, the exact task, success criteria, and the HOME=/tmp workaround for any wrangler/npm/vercel invocation.
+
+Once the operator decides, remove this section.

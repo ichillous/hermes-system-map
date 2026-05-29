@@ -15,7 +15,7 @@ Skills are loaded from two locations:
 ### autonomous-ai-agents (Coding Delegation)
 | Skill | Description | When Used |
 |-------|-------------|-----------|
-| `claude-code` | Delegate to Claude Code CLI for features, PRs, code review | Coding tasks — heavy use (print mode + tmux) |
+| `claude-code` | Delegate to Claude Code CLI for features, PRs, code review | **⚠️ BROKEN** — `ANTHROPIC_API_KEY` unset and OAuth expired (see [M1](../assessment/CLAUDE_REVIEW.md#m1--claude-code-path-is-broken-pick-a-route)). Until fixed: route coding work through `delegate_task` (Hermes-native) or `codex`. Skill should carry a `STATUS: broken` banner. |
 | `codex` | Delegate to OpenAI Codex CLI | Occasional — alternative to Claude Code |
 | `opencode` | Delegate to OpenCode CLI | Rare — PR review focus |
 | `hermes-agent` | Configure, extend, or contribute to Hermes Agent itself | When user asks about Hermes config |
