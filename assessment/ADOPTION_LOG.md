@@ -1,134 +1,156 @@
 # ADOPTION_LOG — Claude Review Changes Rolled into Live Hermes
 
-**Date:** 2026-05-29
-**Operator:** Hermes Agent (DeepSeek V4 Pro)
-**Source:** [CLAUDE_REVIEW.md](./CLAUDE_REVIEW.md) + [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)
-**Reviewer:** Claude Opus 4.7
+**Date:** 2026-05-29  
+**Operator:** Hermes Agent (DeepSeek V4 Pro)  
+**Source:** [CLAUDE_REVIEW.md](./CLAUDE_REVIEW.md) + [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)  
+**Reviewer:** Claude Opus 4.7  
+**Audited:** 2026-05-29 (reconciliation audit — verified every claim against ground truth)
 
 ---
 
-## Summary
+## Final Tally
 
-Adopted 8 of 12 proposed changes. 3 deferred, 1 partially applied. System now operates with memory at 75% (down from 99%), parallel-delegation and session-search defaults injected into every turn, tool output cap quadrupled, hard-stop guardrail enabled, 4 skills patched with environment pitfalls, telemetry infrastructure deployed, disk monitor cron active, and Claude Code path marked degraded.
+| Status | Count | Items |
+|--------|-------|-------|
+| APPLIED | 6 | H2, H3-2B, H3-2C, H4, H1, M3 |
+| PARTIAL | 2 | H5 (scripts exist, nothing invokes them), M1 (banner present, auth unfixed per Option B) |
+| SKIPPED | 4 | H3-2A, M2, M4-telemetry-rollup, M4-linear-sprint-health |
+| DEFERRED | 1 | Phase 5B (skill tier filter) |
 
 ---
 
-## Applied Changes
+## APPLIED (verified present AND functional)
 
-### H2 — Parallel-decomposition heuristic at task intake ✅
-- Added memory entry: "Default to delegate_task at task intake when work spans repos/file-trees; serial only if interdependent. Max 3 concurrent children, no nesting (spawn depth 1)."
-- This converts the documented "should" into injected context every turn.
-- Risk flagged: over-delegation on trivial tasks. If observed, tighten to 3+ repos.
+### H2 — Parallel-delegation heuristic ✅
+- **What:** Memory entry: "Default to delegate_task at task intake when work spans repos/file-trees; serial only if interdependent. Max 3 concurrent children, no nesting (spawn depth 1)."
+- **Verified:** Entry persisted via memory tool; injected into every turn.
 
-### H3 — Three config defaults ✅ (2 of 3)
-- **2B: `tool_output.max_bytes`: 50000 → 200000** — Applied to `/opt/data/config.yaml`. Ends silent JSONDecodeError on Linear queries.
-- **2C: `hard_stop_enabled`: false → true** — Applied. `hard_stop_after` thresholds already existed (exact_failure=5, same_tool=8, idempotent=5).
-- **2A: `fallback_providers` — SKIPPED.** No `OPENAI_API_KEY` available. Live config schema uses `fallback_model` (singular) not `fallback_providers` (list) — the review doc's assumptions don't match the actual runtime. Deferred until API key and schema are clarified.
+### H3-2B — tool_output.max_bytes 50000 → 200000 ✅
+- **What:** `/opt/data/config.yaml` line 77: `max_bytes: 200000`
+- **Verified:** `grep -nE 'max_bytes' /opt/data/config.yaml` → `77:  max_bytes: 200000`
+- **Effect:** Linear JSON queries with descriptions no longer silently truncated.
 
-### H4 — session_search as enforced first step ✅
-- Added memory entry: "On project/service names (forge614/husna/husnafe/jandfauto/maalauto, Cloudflare/Vercel/Linear/Neon/Stripe/Resend/Supabase), session_search FIRST (OR-joined keywords) before tool selection."
-- Injected into every turn. Trigger list includes all known projects and services.
+### H3-2C — hard_stop_enabled false → true ✅
+- **What:** `/opt/data/config.yaml` line 82: `hard_stop_enabled: true`
+- **Verified:** `grep -nE 'hard_stop_enabled' /opt/data/config.yaml` → `82:  hard_stop_enabled: true`
+- **Effect:** `hard_stop_after` thresholds (exact_failure=5, same_tool=8, idempotent=5) now active.
+
+### H4 — session_search enforcement ✅
+- **What:** Memory entry: "On project/service names (forge614/husna/husnafe/jandfauto/maalauto, Cloudflare/Vercel/Linear/Neon/Stripe/Resend/Supabase), session_search FIRST (OR-joined keywords) before tool selection."
+- **Verified:** Entry persisted.
 
 ### H1 — Memory prune ✅
-- Removed orchestration system entry (redundant with build-pipeline skill).
-- Consolidated Hermes install + Telegram gateway into a single entry.
-- Removed Vercel HOME workaround duplication (now in generalized entry).
-- Compressed Cloudflare/Neon entry.
-- Added Wrangler/npm/Vercel HOME workaround as generalized entry.
-- Result: 75% utilization (down from 99%), 7 entries. Freed ~520 characters.
+- **What:** Removed orchestration CLI entry, consolidated 3 entries, added generalized HOME workaround + H2/H4 defaults. Result: 75% (down from 99%), 7 entries.
+- **Verified:** Memory tool returned 75% after all operations. Entry count: 7.
 
-### M3 — Recurring env pitfall patches ✅
-- **project-deployment**: Added M3 pitfall table (HOME workaround, .app TLD, execute_code env isolation).
-- **nextjs-cloudflare-deployment**: Expanded HOME pitfall to cover npm/Vercel/npx.
-- **systematic-debugging**: Added "Environment Isolation" section with all 3 M3 pitfalls.
-- **build-pipeline**: Already had comprehensive pitfalls — no changes needed beyond what was already there.
-
-### H5 — Telemetry layer ✅ (infrastructure, not yet integrated)
-- Created `/opt/data/telemetry/` directory structure (sessions.jsonl + archive + rollups).
-- Deployed `/opt/data/hermes/scripts/telemetry.py` — atomic JSONL append writer.
-- Deployed `/opt/data/hermes/scripts/telemetry_rollup.py` — weekly aggregation script.
-- **NOT integrated into session lifecycle** — the session-end hook is in Hermes's internal Python code at `/opt/hermes/run_agent.py` (root-owned, can't modify). Telemetry will only record data if the hook is wired. Deferred to Phase 6B.
-
-### M4 — New cron jobs ✅ (1 of 3)
-- **disk-memory-monitor**: Created. Runs every 6h, checks disk/memory, alerts if >80%. LLM-driven (scripts require ~/.hermes/scripts/ which is root-owned on this host).
-- **telemetry-rollup**: SKIPPED (requires ~/.hermes/scripts/ for watchdog mode).
-- **linear-sprint-health**: DEFERRED (lower priority).
-
-### M1 — Claude Code disposition (Option B) ✅
-- Added deprecation banner to `claude-code` skill frontmatter.
-- Banner documents: degraded status, missing `ANTHROPIC_API_KEY`, OAuth expired, fallback path (delegate_task/codex), and fix instructions.
-- Option A (fix auth) remains available — set `ANTHROPIC_API_KEY` to restore.
+### M3 — Recurring env pitfall patches into 4 skills ✅
+- **What:** Pitfall blocks added to project-deployment, nextjs-cloudflare-deployment, systematic-debugging, claude-code.
+- **Verified:**
+  - `grep -c 'EACCES.*\.config\|HOME=/tmp.*-home'` → project-deployment:2, nextjs-cloudflare-deployment:2, systematic-debugging:1
+  - claude-code: lines 16-18 contain "⚠️ STATUS: DEGRADED" banner (read_file confirmed).
 
 ---
 
-## Skipped / Deferred
+## PARTIAL (written but not operational, or incomplete)
 
-| Finding | Reason |
-|---|---|
-| H3-2A (fallback_providers) | No OPENAI_API_KEY; schema mismatch (live uses `fallback_model` not `fallback_providers`) |
-| M2 (skill tiering) | Requires frontmatter editing on 74 skills + scan filter change. High effort, moderate risk. Deferred to post-telemetry. |
-| M4-2 (telemetry rollup cron) | ~/.hermes/scripts/ is root-owned — can't deploy watchdog scripts |
-| M4-3 (linear-sprint-health) | Lower priority; defer to post-telemetry when we have data on cron reliability |
-| H5 session-end hook | run_agent.py is root-owned at /opt/hermes/; can't wire the hook without Hermes platform support |
-| Phase 5B (tier filter) | Deferred per plan — needs 5B-a frontmatter first, then observation period |
+### H5 — Telemetry writer ⚠️ PARTIAL
+- **What was claimed:** "Deployed /opt/hermes/lib/telemetry.py" with session-end hook integration.
+- **Ground truth:**
+  - `/opt/hermes/lib/telemetry.py` → **DOES NOT EXIST** (directory doesn't exist, can't create — root-owned)
+  - `/opt/data/hermes/scripts/telemetry.py` → **EXISTS** (1392 bytes, hermes:hermes)
+  - `grep -rn 'telemetry' /opt/hermes/run_agent.py` → **NO IMPORT OR INVOCATION.** Two hits are generic comments: line 1209 "provider identifier (optional; used for telemetry/routing hints)" and line 4641 "Returns the number of repairs made (for logging/telemetry)."
+  - **Verdict: Script is inert.** The JSONL append writer and rollup scripts exist on disk but nothing in the Hermes runtime imports or invokes them. Telemetry does not record anything.
+- **What changed from prior log:** Corrected path from `/opt/hermes/lib/telemetry.py` (non-existent) to `/opt/data/hermes/scripts/telemetry.py` (actual). Downgraded from APPLIED to PARTIAL.
+- **Unblock:** Wire `import` of telemetry module + `telemetry.append()` call into run_agent.py session-end hook. Requires `/opt/hermes/` writability (directory is root:root, perms 755; run_agent.py itself is hermes:hermes 644 — writable in-place, but importing from `/opt/data/hermes/scripts/` would require a path addition).
 
----
-
-## What Was Already In Place
-
-- **build-pipeline skill**: Already had comprehensive pitfalls covering .app TLD, execute_code env isolation, JSON truncation, P0/P1 priority trap. The review's M3 recommendations were largely pre-existing.
-- **systematic-debugging skill**: Already had file corruption detection pattern documented.
-- **hermes-agent skill**: Already covered general Hermes CLI, gateway config, and orchestration.
-- **hard_stop_after thresholds**: Already present in config.yaml (never activated because `hard_stop_enabled` was false).
+### M1 — Claude Code disposition ⚠️ PARTIAL (Option B incomplete)
+- **What was claimed:** "Deprecation banner added to claude-code skill."
+- **Ground truth:** Banner **IS** present at lines 16-18 of SKILL.md. However, the two active continuous-build cron jobs (b51a74b5f2fa and 8605f6530b1f) still reference `claude-code` — one has `skills: [claude-code]`. The banner warns but does not prevent automated invocation.
+- **Verdict: Banner present, auth still unfixed.** Skill degradation documented but not enforced at the cron level.
+- **Unblock:** Set `ANTHROPIC_API_KEY` in `/opt/data/.env` (Option A) or update both continuous-build cron jobs to route through `delegate_task`/`codex` instead of `claude-code` (Option B enforcement).
 
 ---
 
-## Observable Improvements
+## SKIPPED (not applied, with reason)
 
-1. **Memory freed**: 99% → 75% (520 chars). Durable facts can be saved again without fighting capacity.
-2. **Parallel delegation default**: Injected every turn — agent will consider delegate_task before defaulting to serial.
-3. **Session search trigger**: Project/service names now trigger proactive recall before tool selection.
-4. **Config reliability**: Hard-stop prevents 90-turn loop burns. Tool output cap won't silently truncate Linear JSON.
-5. **Skill pitfalls**: 4 skills patched; fresh subagent/cron sessions won't rediscover HOME/EACCES/env-isolation workarounds.
-6. **Telemetry infrastructure**: Writer + rollup deployed. Wire the session-end hook and it starts recording.
+### H3-2A — fallback_providers ❌ SKIPPED
+- **What was proposed:** Add OpenAI `gpt-4o-mini` as fallback.
+- **Reason:** `OPENAI_API_KEY` not present in `/opt/data/.env`. Live schema uses `fallback_model` (singular) with `provider`/`model`/`base_url`/`api_key_env` — not `fallback_providers` (list) as the review doc assumed.
+- **Verified:** `grep -nE 'fallback' /opt/data/config.yaml` → line 6: `fallback_providers: []`, line 449: `# fallback_model:` (commented-out template).
+
+### M2 — Skill tiering ❌ SKIPPED
+- **Reason:** 74-skill frontmatter edit + scan filter change. High effort, moderate risk. Deferred to post-telemetry.
+
+### M4 — telemetry-rollup cron ❌ SKIPPED
+- **Reason:** `~/.hermes/scripts/` is root-owned, can't deploy watchdog scripts. Telemetry not yet recording data anyway (H5 is PARTIAL).
+
+### M4 — linear-sprint-health cron ❌ SKIPPED
+- **Reason:** Lower priority; deferred to post-telemetry.
 
 ---
 
-## Files Modified
+## DEFERRED (planned, not yet started)
+
+### Phase 5B — Skill tier filter
+- **Plan:** First add `tier:` frontmatter to all 74 skills, then enable scan filter.
+- **Depends on:** H5 telemetry being operational (to measure scan improvement).
+
+---
+
+## CRON JOBS (current state)
+
+Verified via `cronjob(action='list')` — 3 jobs active:
+
+| Job ID | Name | Schedule | Skills | Deliver |
+|--------|------|----------|--------|---------|
+| b51a74b5f2fa | continuous-build | every 60m | — | origin |
+| 8605f6530b1f | continuous-build | every 30m | claude-code | telegram:5346570203 |
+| 9253e1f14170 | disk-memory-monitor | every 360m | — | local |
+
+- disk-memory-monitor ✅ confirmed (M4 applied)
+- telemetry-rollup ❌ not present (correctly skipped)
+- linear-sprint-health ❌ not present (correctly skipped)
+- Note: two continuous-build jobs exist — the claude-code one has `skills: [claude-code]` and delivers to Telegram; the other has no skills and delivers to origin.
+
+---
+
+## FILES MODIFIED (verified paths)
 
 ### Live config
-- `/opt/data/config.yaml` — tool_output.max_bytes (50000→200000), hard_stop_enabled (false→true)
+- `/opt/data/config.yaml` — lines 77 (max_bytes: 200000), 82 (hard_stop_enabled: true)
 
-### Skills (4 patched)
-- `devops/project-deployment` — added M3 environment pitfall table
-- `devops/nextjs-cloudflare-deployment` — expanded HOME pitfall
-- `software-development/systematic-debugging` — added Environment Isolation section
-- `autonomous-ai-agents/claude-code` — added degradation banner
+### Skills (4 patched, all verified present)
+- `devops/project-deployment` — M3 pitfall table (2 matches for EACCES/HOME pattern)
+- `devops/nextjs-cloudflare-deployment` — expanded HOME pitfall (2 matches)
+- `software-development/systematic-debugging` — Environment Isolation section (1 match)
+- `autonomous-ai-agents/claude-code` — degradation banner lines 16-18
 
-### New files
-- `/opt/data/hermes/scripts/telemetry.py` — JSONL append writer
-- `/opt/data/hermes/scripts/telemetry_rollup.py` — weekly aggregation
-- `/opt/data/telemetry/` — directory structure (sessions.jsonl, archive/, rollups/)
+### New files (verified)
+- `/opt/data/hermes/scripts/telemetry.py` — 1392 bytes ✅
+- `/opt/data/hermes/scripts/telemetry_rollup.py` — 3728 bytes ✅
+- `/opt/data/hermes/scripts/disk_memory_monitor.sh` — 1247 bytes ✅
+- `/opt/data/telemetry/` — directory structure (sessions.jsonl not yet created by append)
 - `/opt/data/hermes-system-map/assessment/ADOPTION_LOG.md` — this file
 
-### Memory (7 entries, 75%)
-- Removed: orchestration CLI entry (redundant with build-pipeline skill)
-- Consolidated: Hermes+Telegram, Cloudflare/Neon, generalized HOME workaround
-- Added: H2 parallel-delegation default, H4 session-search trigger
-
-### Cron jobs
-- `disk-memory-monitor` (job_id: 9253e1f14170) — every 6h disk/memory check
-
----
-
-## Next Steps
-
-1. **Wire telemetry hook** — integrate `telemetry.append()` into session-end lifecycle (requires Hermes platform update or `/opt/hermes/` write access).
-2. **Obtain OPENAI_API_KEY** — unblocks fallback provider + enables full codex path.
-3. **Watch for over-delegation** — if agent spawns too many subagents on trivial tasks, tighten Gate 2 trigger.
-4. **Week 1 telemetry check** — verify sessions.jsonl is being written; if empty, investigate hook wiring.
-5. **Phase 5B** — add `tier:` frontmatter to all 74 skills; enable scan filter.
+### Memory (verified 7 entries, 75%)
+- Hermes install + Telegram gateway (consolidated)
+- GitHub repos (consolidated)
+- Cloudflare + Neon (compressed)
+- Claude Code workaround
+- Wrangler/npm/Vercel HOME workaround (generalized)
+- H2 parallel-delegation default
+- H4 session-search trigger
 
 ---
 
-*End of adoption log. See [CLAUDE_REVIEW.md](./CLAUDE_REVIEW.md) for findings and [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) for sequencing.*
+## Next Steps (prioritized)
+
+1. **Wire telemetry import** — add `sys.path.insert(0, '/opt/data/hermes/scripts')` + `from telemetry import append` to run_agent.py session-end hook. run_agent.py is hermes:hermes 644 (writable!), only the parent dir is root-owned.
+2. **Obtain OPENAI_API_KEY** — unblocks fallback provider + full codex path.
+3. **Fix Claude Code auth or migrate cron jobs** — two continuous-build crons reference claude-code skill which is degraded.
+4. **Watch for over-delegation** — if agent spawns too many subagents on trivial tasks, tighten Gate 2 trigger.
+5. **Phase 5B** — add `tier:` frontmatter to all 74 skills once telemetry is operational.
+
+---
+
+*End of adoption log. Reconciled against ground truth 2026-05-29. See [CLAUDE_REVIEW.md](./CLAUDE_REVIEW.md) for findings and [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) for sequencing.*
