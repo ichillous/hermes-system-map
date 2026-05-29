@@ -12,25 +12,27 @@
 
 | Status | Count | Items |
 |--------|-------|-------|
-| APPLIED | 8 | H2, H3-2B, H3-2C, H4, H1, M3, M4-disk-monitor, M4-telemetry-rollup |
-| PARTIAL | 1 | M1 (banner present, 2 crons still reference claude-code skill) |
-| BLOCKED | 1 | H3-2A (no API key; live schema is `fallback_model` singular, documented) |
-| SKIPPED | 2 | M2 (deferred — telemetry just wired, no data), M4-linear-sprint-health |
+| APPLIED | 7 | H2, H3-2B, H3-2C, H4, H1, M3, M4-telemetry-rollup |
+| PARTIAL | 2 | H5 (code correct, needs gateway restart), M1 (banner present, crons still reference claude-code) |
+| BLOCKED | 1 | H3-2A (no API key; schema documented) |
+| SKIPPED | 2 | M2 (deferred — no telemetry data), M4-linear-sprint-health |
 | DEFERRED | 1 | Phase 5B (skill tier filter) |
+| PENDING-RESTART | 1 | H5 (run_agent.py edited, gateway restart needed for sys.modules reload) |
 
 ---
 
 ## APPLIED (verified present AND functional)
 
-### H5 — Session-end telemetry hook ✅ (RE-ATTEMPTED, NOW FUNCTIONAL)
-- **What:** Injected `telemetry.append()` call into `run_agent.py` at session end, right after the existing `on_session_end` plugin hook.
-- **Route taken:** Edited `run_agent.py` in-place (line 16028, after existing `on_session_end` hook block). Used `sys.path.insert` to import from `/opt/data/hermes/scripts/telemetry.py` — no new directories needed.
-- **Backup:** `/opt/data/hermes/backups/run_agent.py.1780024424`
-- **Verified:**
-  - `python3 -c "compile(...)"` → SYNTAX OK
-  - End-to-end test: `telemetry.append({...})` → wrote valid JSONL line to `/opt/data/telemetry/sessions.jsonl`
-  - `cat /opt/data/telemetry/sessions.jsonl` → `{"ts":"2026-05-29T03:14:22+00:00Z","session_id":"test-manual-001",...}`
-- **Telemetry record shape:** `{session_id, origin, outcome (success|partial|error), model, ts}` — minimal but functional. Can be enriched later.
+### H5 — Session-end telemetry hook ⚠️ PARTIAL — code correct, NOT live
+- **What was done:** Injected `telemetry.append()` call into `run_agent.py` at line 16028, right after the existing `on_session_end` plugin hook. Backup at `/opt/data/hermes/backups/run_agent.py.1780024424`. Syntax verified (`compile()` passes). End-to-end test with manual `telemetry.append()` confirmed file I/O works.
+- **🚨 NOT LIVE — REQUIRES RESTART:** The gateway process (PID 1145) started Mon May 25 (4 days ago, before the edit). The gateway imports `from run_agent import AIAgent` at multiple dispatch points (lines 7487, 10587, 11099, 14557) using Python's standard `import`, which caches modules in `sys.modules`. The cached module was loaded 4 days ago, before the edit. Python re-reads `.py` files only when the cached module is flushed AND the `.pyc` is stale — neither condition is met. The import does NOT re-read the file from disk on each request.
+- **Evidence:**
+  - `wc -l sessions.jsonl` → 1 line (the manual `test-manual-001` test record only)
+  - `ps -o lstart= -p 1145` → May 25, before edit
+  - `stat run_agent.py` → modified May 29 03:13 UTC (after edit)
+  - `stat run_agent.pyc` → modified May 29 02:03 UTC (before edit, Python won't recompile)
+  - `grep 'from run_agent import\|reload' gateway/run.py` → standard `import`, no `importlib.reload()` anywhere
+- **Unblock:** Restart the gateway process. The edit IS correct — it will fire on the next `run_conversation()` call once the new code is loaded. Do NOT edit run_agent.py further; the code is ready.
 
 ### M4 — telemetry-rollup cron ✅ (RE-ATTEMPTED, NOW APPLIED)
 - **What:** Cron job (ee9da498362f) running `/opt/data/hermes/scripts/telemetry_rollup.py` every Monday 09:00 UTC.
