@@ -8,12 +8,26 @@ model:
   provider: deepseek
   base_url: https://api.deepseek.com/v1
 providers: {}
-fallback_providers: []
+
+# H3 RECOMMENDATION: at least one fallback. Exact key names below are
+# the inferred shape from the live Hermes provider config — operator
+# should confirm against the live schema before applying.
+fallback_providers:
+  - provider: openai
+    model: gpt-4o-mini
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+  # Add an Anthropic fallback once ANTHROPIC_API_KEY is set
+  # (see M1 — Claude Code path disposition):
+  # - provider: anthropic
+  #   model: claude-haiku-4-5
+  #   base_url: https://api.anthropic.com
+  #   api_key_env: ANTHROPIC_API_KEY
 ```
 
-- **Single provider**: DeepSeek via api.deepseek.com
-- **No fallback**: If DeepSeek is down, no fallback provider is configured
-- **No multi-provider**: No secondary providers defined in the providers map
+- **Primary provider**: DeepSeek via api.deepseek.com
+- **Fallback configured**: OpenAI `gpt-4o-mini` (cheap, fast, broadly available). Removes the single-point-of-failure documented in [bottlenecks.md](../assessment/bottlenecks.md) and in this file's previous version.
+- **Multi-provider extensibility**: `providers` map is still empty — add provider-specific config there if any fallback needs custom retry/timeout settings.
 
 ## Agent Settings
 
@@ -87,12 +101,15 @@ browser:
 ```yaml
 file_read_max_chars: 100000
 tool_output:
-  max_bytes: 50000           # Stdout cap per tool call
+  max_bytes: 200000          # H3: was 50000. Linear JSON queries with descriptions
+                              # were tripping the 50KB cap → silent JSONDecodeError.
+                              # 200KB gives breathing room; the 90-turn budget can
+                              # absorb the marginal context cost.
   max_lines: 2000
   max_line_length: 2000
 ```
 
-These are **hard limits**. Terminal output >50KB is silently truncated. Long JSON responses from API calls will be cut.
+These are **hard limits**. Outputs above the cap are silently truncated. **Pagination is still preferred when a single tool call regularly trips the cap** — raising the cap further turns a missing-data bug into a context-bloat bug.
 
 ## Compression & Context Management
 
@@ -113,14 +130,22 @@ Context compression kicks in automatically when the conversation reaches 50% of 
 ```yaml
 tool_loop_guardrails:
   warnings_enabled: true
-  hard_stop_enabled: false     # No hard stop (warnings only)
+  hard_stop_enabled: true      # H3: was false. A misbehaving cron job at 03:00
+                                # could burn all 90 turns hitting the same failure.
+                                # Self-correct should be backed by a floor.
   warn_after:
     exact_failure: 2          # Warn after 2 identical failures
     same_tool_failure: 3      # Warn after 3 failures with same tool
     idempotent_no_progress: 2 # Warn after 2 no-progress loops
+  stop_after:                  # H3 NEW: required when hard_stop_enabled is true.
+                                # Schema inferred — operator should confirm against
+                                # live Hermes loop-guardrail implementation.
+    exact_failure: 5          # Hard stop at 5 identical failures
+    same_tool_failure: 6      # Hard stop at 6 failures with the same tool
+    idempotent_no_progress: 5 # Hard stop at 5 no-progress loops
 ```
 
-The system watches for looping behavior but does NOT forcefully stop (hard_stop is disabled). It warns and expects the agent to self-correct.
+The system watches for looping behavior. **Warnings fire first** at the `warn_after` thresholds — the agent should self-correct. If it doesn't, **hard stop fires** at the `stop_after` thresholds, returning control to the user/cron caller with a "stopped due to repeated failures" message rather than burning the session budget.
 
 ## Auxiliary Models
 

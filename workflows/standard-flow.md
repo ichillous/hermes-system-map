@@ -15,8 +15,14 @@ User Message
 2. CONTEXT ASSEMBLY
    ├─ Load memory (persistent facts)
    ├─ Scan skills for relevance → load matching skills
-   ├─ session_search if project/topic has prior history
+   ├─ 2a. session_search FIRST if user message names a known project/service
+   │       (see "Session Search Trigger" below — H4 policy)
    └─ Review conversation history for this session
+    │
+    ▼
+2.5 INDEPENDENCE CHECK   ← H2 intake policy (run BEFORE classification)
+    Run the 4-line decision rule. If any branch is "parallel",
+    plan delegate_task fan-out NOW, before tool selection biases you serial.
     │
     ▼
 3. TASK CLASSIFICATION (implicit)
@@ -57,6 +63,45 @@ User Message
    └─ Deliver to origin chat
 ```
 
+## Independence Check (Step 2.5 — H2 policy)
+
+**Run this BEFORE classification. The default is parallel; serial requires justification.**
+
+```
+For the user's task:
+
+1. Are there 2+ subtasks that touch DIFFERENT repos?               → parallel (delegate_task)
+2. Are there 2+ subtasks that touch DIFFERENT file trees with
+   no overlapping files?                                            → parallel (delegate_task)
+3. Does the task need BOTH research (web/docs) AND implementation?  → parallel (research subagent + coding subagent)
+4. Is every subtask either in the same file OR strictly sequential
+   (output of A is input to B)?                                     → serial
+```
+
+**Fan-out rules:**
+- Up to **3 concurrent** `delegate_task` children (system limit). If you identified 4+ independent subtasks, batch the smallest two into one subagent.
+- Each subagent prompt must be **self-contained** — no parent memory leaks through. Pass repo path, the exact task, success criteria, and any environment workarounds (HOME=/tmp/...).
+- Subagents cannot use `clarify`, `memory`, or `send_message`. Bake decisions into the prompt or do them in the parent before delegating.
+
+**Reverse trigger — when NOT to delegate:**
+- Task is a single read/edit/run cycle in one file → direct execution is faster
+- User asked a question that can be answered from context → no tools at all
+- Subtasks share intermediate state that's hard to serialize back → serial
+
+**Session Search Trigger (H4 policy)**
+
+Before classification, scan the user message for these tokens. **If any match, call `session_search` FIRST (OR-joined keywords).**
+
+| Trigger category | Tokens |
+|---|---|
+| Project names | `forge614`, `husna`, `husnafe`, `jandfauto`, `maalauto`, `hermes-system-map` |
+| Service names | `Cloudflare`, `Vercel`, `Linear`, `Neon`, `Stripe`, `Resend`, `Supabase`, `Telegram`, `GitHub`, `OpenNext`, `wrangler` |
+| Implicit recall | "we did this", "remember when", "last time", "before", "the X bug", "redeploy" |
+
+`session_search` uses FTS5 with AND default — **use OR explicitly** for recall (`"forge614 OR cloudflare OR wrangler"`), not AND.
+
+---
+
 ## Decision Tree — How Approaches Are Chosen
 
 ### Tool Selection Priority
@@ -75,15 +120,16 @@ Can I do it with execute_code?     → YES: Use Python (loops, filtering, logic)
 
 ### Task Decomposition
 
+**Note:** The independence check has moved upstream to **Step 2.5** (above). By the
+time you reach this tree, parallelism is already decided. This tree handles the
+within-each-subtask choices.
+
 ```
-Task received
+Per subtask (parent or subagent):
     │
     ├── Fits in single turn? → Direct execution
     │
     ├── Requires 3+ sequential tool calls? → execute_code
-    │
-    ├── Has independent subtasks? → delegate_task (parallel)
-    │   └─ Check: do they touch different repos? Different files? Different concerns?
     │
     ├── Takes > 5 minutes? → terminal(background=true, notify_on_complete)
     │
@@ -91,6 +137,10 @@ Task received
     │
     └── Recurring need? → cronjob(action='create')
 ```
+
+If the subtask itself turns out to have independent sub-subtasks: **you cannot
+nest delegate_task** (max spawn depth = 1). Either restructure at the parent
+level or run them serially in this subagent.
 
 ### Escalation Path
 

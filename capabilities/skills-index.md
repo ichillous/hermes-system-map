@@ -15,7 +15,7 @@ Skills are loaded from two locations:
 ### autonomous-ai-agents (Coding Delegation)
 | Skill | Description | When Used |
 |-------|-------------|-----------|
-| `claude-code` | Delegate to Claude Code CLI for features, PRs, code review | Coding tasks — heavy use (print mode + tmux) |
+| `claude-code` | Delegate to Claude Code CLI for features, PRs, code review | **⚠️ BROKEN** — `ANTHROPIC_API_KEY` unset and OAuth expired (see [M1](../assessment/CLAUDE_REVIEW.md#m1--claude-code-path-is-broken-pick-a-route)). Until fixed: route coding work through `delegate_task` (Hermes-native) or `codex`. Skill should carry a `STATUS: broken` banner. |
 | `codex` | Delegate to OpenAI Codex CLI | Occasional — alternative to Claude Code |
 | `opencode` | Delegate to OpenCode CLI | Rare — PR review focus |
 | `hermes-agent` | Configure, extend, or contribute to Hermes Agent itself | When user asks about Hermes config |
@@ -212,3 +212,66 @@ Skills are loaded from two locations:
 6. **`notion`** — Database and page management
 7. **`native-mcp`** — Custom MCP server integration
 8. **`python-debugpy`** — Remote Python debugging via DAP
+
+---
+
+## Skill Catalog Tiering (M2 policy)
+
+Three tiers govern which skills participate in the relevance scan at session start. **No skill is deleted**; tiering only changes scan cost and surfacing. The goal: keep the active scan focused on what this instance actually uses, without losing optionality on rare-but-valuable skills.
+
+### Tier definitions
+
+| Tier | What it means | Scan behavior |
+|---|---|---|
+| **Active** | Used in the last 30 days | Always scanned at session start; eligible for autoload |
+| **Insurance** | Not used recently but domain-relevant for this instance (SaaS founder, multi-tenant auto-dealer) | Not scanned by default; loaded only when the user message contains a trigger keyword from the skill's frontmatter |
+| **Archive** | Off-domain for this instance | Skipped entirely unless the user explicitly invokes by name |
+
+### Movement rules (auto-tier; runs as part of M4's weekly telemetry rollup)
+
+| From | To | Trigger |
+|---|---|---|
+| Active | Insurance | 60 days without being loaded |
+| Insurance | Archive | 180 days without being loaded **AND** no triggering keyword seen |
+| Archive | Insurance | Loaded once for any reason |
+| Insurance | Active | Used (not just loaded) in any session |
+
+The agent **never deletes** a skill. The operator can prune Archive tier manually, knowing that tier movement is reversible just by using a skill.
+
+### Tier assignments for this instance (initial — operator adjusts as needed)
+
+**Active (used moderately+ in the catalog usage stats):**
+`build-pipeline`, `linear`, `github-pr-workflow`, `systematic-debugging`, `claude-code` (when fixed — see M1), `nextjs-cloudflare-deployment`, `project-deployment`, `excalidraw`, `architecture-diagram`, `writing-plans`, `plan`, `test-driven-development`, `requesting-code-review`, `subagent-driven-development`, `humanizer`, `github-code-review`, `github-issues`, `github-repo-management`, `codex`, `jupyter-live-kernel`, `kanban-orchestrator`, `kanban-worker`, `codebase-inspection`, `github-auth`, `component-props-migration`, `debugging-hermes-tui-commands`, `hermes-agent-skill-authoring`, `spike`, `hermes-agent`, `youtube-content`, `ascii-art`, `native-mcp`, `opencode`
+
+**Insurance (domain-relevant for this instance, low-frequency):**
+`webhook-subscriptions`, `google-workspace`, `notion`, `obsidian`, `blogwatcher`, `airtable`, `python-debugpy`, `ocr-and-documents`, `dogfood`, `nano-pdf`, `arxiv`, `xurl`, `huggingface-hub`, `llm-wiki`, `polymarket`, `himalaya`, `teams-meeting-pipeline`
+
+**Archive (off-domain for a SaaS founder's instance):**
+`minecraft-modpack-server`, `pokemon-player`, `comfyui`, `manim-video`, `p5js`, `pixel-art`, `baoyu-comic`, `baoyu-infographic`, `pretext`, `popular-web-designs`, `claude-design`, `design-md`, `sketch`, `ideation`, `ascii-video`, `songwriting-and-ai-music`, `heartmula`, `songsee`, `gif-search`, `spotify`, `touchdesigner-mcp`, `audiocraft-audio-generation`, `segment-anything-model`, `dspy`, `evaluating-llms-harness`, `weights-and-biases`, `llama-cpp`, `obliteratus`, `serving-llms-vllm`, `openhue`, `maps`, `powerpoint`, `godmode`, `yuanbao`
+
+### Where to encode the tier
+
+Two options for the operator:
+
+1. **In skill frontmatter** (recommended): add `tier: active|insurance|archive` to each `SKILL.md`. Atomic, lives with the skill, easy to grep.
+2. **Central manifest**: `/opt/data/skills/_tiers.yaml` with `{ active: [...], insurance: [...], archive: [...] }`. Faster to bulk-edit but creates a second source of truth.
+
+The agent's session-start scan filters by tier:
+
+```python
+# pseudocode for the live system's skill-scanning code
+def candidate_skills(user_message: str) -> list[str]:
+    candidates = [s for s in all_skills() if s.tier == "active"]
+    for s in all_skills():
+        if s.tier == "insurance" and any(kw in user_message.lower() for kw in s.trigger_keywords):
+            candidates.append(s)
+        if s.tier == "archive" and s.name in user_message:  # explicit invocation only
+            candidates.append(s)
+    return candidates
+```
+
+### Expected impact (verify via H5 telemetry)
+
+- Skill scan cost at session start: **-30 to -50%** (Active+triggered Insurance vs. all 74)
+- Signal-to-noise in skill matching: improved (irrelevant skills not in the candidate pool)
+- Reversibility: 100% — any use returns a skill to Active immediately

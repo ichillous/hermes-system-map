@@ -1,0 +1,6 @@
+# Session/harness artifacts that leaked into this docs repo — not part of it
+.claude/
+.harness-mem/
+.remember/
+node_modules/
+.DS_Store

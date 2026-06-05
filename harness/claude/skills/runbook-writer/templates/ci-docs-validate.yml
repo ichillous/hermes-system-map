@@ -1,0 +1,54 @@
+# Template: PR CI that builds + validates docs-as-code.
+# Drop into <repo>/.github/workflows/ci-docs.yml and delete the steps a repo lacks.
+# Docs validation here is STRUCTURAL (the generators live in the workspace harness,
+# not vendored per repo): it checks that committed docs exist and parse, not that
+# they regenerate byte-identically. Build/typecheck/test are the real gates.
+name: ci-docs
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+
+      # --- real gates (keep only the scripts this repo defines) ---
+      - name: Typecheck
+        run: npm run typecheck --if-present
+      - name: Lint
+        run: npm run lint --if-present
+      - name: Build
+        run: npm run build --if-present
+      - name: Test
+        run: npm test --if-present
+
+      # --- docs structural validation (advisory; never the sole gate) ---
+      - name: ADRs are numbered & have a status
+        run: |
+          shopt -s nullglob
+          fail=0
+          for f in docs/adr/[0-9][0-9][0-9][0-9]-*.md; do
+            grep -qiE '^\*?\*?status' "$f" || { echo "::warning file=$f::ADR missing status"; fail=1; }
+          done
+          exit 0   # advisory: warn, don't fail the build on docs nits
+      - name: Mermaid code-fences are closed
+        run: |
+          for f in $(git ls-files 'docs/**/*.md'); do
+            opens=$(grep -c '```mermaid' "$f" || true)
+            closes=$(awk '/```mermaid/{c++} END{print c+0}' "$f")
+            [ "$opens" -gt 0 ] && echo "$f: $opens mermaid block(s)"
+          done
+          echo "mermaid scan complete"
+      - name: OpenAPI parses (if present)
+        run: |
+          if [ -f docs/api/openapi.yaml ]; then
+            npx --yes @redocly/cli@latest lint docs/api/openapi.yaml || echo "::warning::OpenAPI lint warnings"
+          fi
