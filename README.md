@@ -95,32 +95,41 @@ User (Telegram / CLI)
 
 ```
 hermes-system-map/
-├── README.md              ← You are here
-├── capabilities/          ← Tool inventory, skill catalog, integrations
-│   ├── tools.md           — Every tool: what, when, how often
-│   ├── skills-index.md    — All 60+ skills cataloged
-│   ├── integrations.md    — External APIs and services wired in
-│   └── untapped.md        — Capabilities rarely or never used
-├── orchestration/         ← Multi-agent architecture
-│   ├── delegation.md      — How parallel subagents work
-│   ├── scheduling.md      — Cron jobs and recurring tasks
-│   ├── memory.md          — What persists, what resets
-│   └── self-improvement.md — Learning loops and skill authoring
-├── workflows/             ← Standard operating procedures
-│   ├── standard-flow.md   — The common task lifecycle, decision tree, intake heuristic
-│   ├── debugging.md       — Multi-phase root cause analysis
-│   └── deployment.md      — CI/CD and deploy orchestration (+ M3 pitfall block)
-├── configuration/         ← Settings, constraints, environment
-│   ├── config.yaml        — Full config annotated (source of truth)
-│   ├── config.md          — Prose narrative version of config.yaml
-│   ├── environment.md     — OS, runtimes, network
-│   ├── guardrails.md      — Hard limits and safety constraints (extracted from config.md)
-│   └── providers.md       — LLM provider configuration (extracted from config.md)
-└── assessment/            ← Performance and self-critique
-    ├── bottlenecks.md     — Where the system slows down
-    ├── underutilization.md — Parallelism, skills, integrations not used
-    └── FOR_REVIEW.md      — Executive summary for external reviewer
+├── README.md              ← You are here (cloud-orchestrator view)
+├── docs/architecture/     ← Reconciled cross-plane architecture
+│   ├── unified-architecture.md  — ★ CANONICAL: cloud Hermes + Claude Code harness + Linear AIT, one system
+│   └── c4-workspace.md          — C4 model of the workspace
+├── harness/               ← ★ The local Claude Code autonomy harness (vendored, canonical source)
+│   ├── README.md          — what it is, install, safety model
+│   ├── install.sh         — install claude/* into a workspace's .claude/
+│   ├── claude/{settings.json,hooks/,agents/,skills/}  — 3 hooks (deny-list/auto-commit/verify) · 4 subagents · 8 skills
+│   ├── plan.md            — operating charter + autonomy posture + risk register
+│   ├── feature_list.json  — sequenced backlog / acceptance gates
+│   └── mcp.json           — lean MCP server set
+├── orchestration/         ← Multi-agent architecture (cloud planner → worker lanes)
+│   ├── orchestrator-profile.md  — DeepSeek V4 planner profile (emits cards, never codes)
+│   ├── dispatcher.md            — the AIT → worktree-worker dispatch loop
+│   ├── worker-spec.md           — the coding-agent worker-lane contract
+│   ├── kanban-schema.json       — offline-fallback board cache schema
+│   ├── linear-source-of-truth.md — Linear AIT as the canonical control plane
+│   ├── deploy-runbook.md        — VPS install + dispatcher runbook
+│   ├── delegation.md            — How parallel subagents work
+│   ├── scheduling.md            — Cron jobs and recurring tasks
+│   ├── memory.md                — What persists, what resets
+│   └── self-improvement.md      — Learning loops and skill authoring
+├── capabilities/          ← tools.md · skills-index.md (84 skills) · integrations.md · untapped.md
+├── workflows/             ← standard-flow.md · debugging.md · deployment.md
+├── configuration/         ← config.yaml (source of truth) · config.md · environment.md · guardrails.md · providers.md
+└── assessment/            ← Performance, self-critique, and architecture reviews
+    ├── CLAUDE_REVIEW.md         — external holistic review (2026-05-28) + mid-2026 addendum
+    ├── ARCHITECTURE_AUDIT_2026-06.md — 26 verified cross-plane findings
+    ├── IMPLEMENTATION_PLAN.md   — phased rollout of the review into live Hermes
+    ├── ADOPTION_LOG.md          — what was actually applied to live Hermes
+    ├── proposed/                — drop-in artifacts (intake-heuristic, telemetry-design)
+    └── bottlenecks.md · underutilization.md · FOR_REVIEW.md
 ```
+
+> **Start here for architecture:** [`docs/architecture/unified-architecture.md`](./docs/architecture/unified-architecture.md) is the canonical reconciled view across both planes; this README's diagram above is the cloud-orchestrator slice of it.
 
 ## Quick Start (for this instance)
 

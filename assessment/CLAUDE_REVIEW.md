@@ -308,3 +308,27 @@ Trivial but they live in the docs an external reviewer reads first.
 ---
 
 *End of review. See [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) for sequencing, risks, and rollback notes.*
+
+---
+
+## Addendum — 2026-06-04: mid-2026 SOTA delta + local Claude Code harness
+
+The original review (2026-05-28) predates the local Claude Code worker harness (`harness/` / `.claude/`). That harness has since landed and shifts several findings from "open gap" to "realized" or "moot," while a fresh SOTA scan surfaces a new tier of mid-2026 adoptions. Full evidence: [ARCHITECTURE_AUDIT_2026-06.md](./ARCHITECTURE_AUDIT_2026-06.md); reconciled target: [../docs/architecture/unified-architecture.md](../docs/architecture/unified-architecture.md).
+
+**Findings the new local harness already REALIZES or makes moot:**
+
+- **Deterministic gates are real and tested.** The three-hook model is wired and live: `deny-irreversibles.sh` (PreToolUse, **54/54** battery — 42 core five-irreversibles + 12 MCP-coverage cases, superseding the 35/35 once claimed), `auto-commit.sh` (PostToolUse checkpoints), `verify.sh` (Stop/SubagentStop). The five-irreversibles deny-list is genuinely well-built (per-segment shlex tokenization, fail-open, `.agent/blocked.log`) and should stay — it is the standout, not a gap.
+- **The verifier is a real prod-deploy gate, not advisory-only.** `verify.sh` is the *sole* deploy gate; the portable-timeout fix (`timeout→gtimeout→unbounded`) un-pinned it from stock-macOS false-FAILs, and the lint-advisory split is confirmed live (`verifier-forge614-next.json`: `lint:fail` yet `verdict:PASS`). Class-5 (no deploy without exact PASS) is now enforced in code.
+- **Isolated worktrees per task are the live execution model.** Worker lanes run in per-task git worktrees with `auto-commit` rollback points — the "one task, isolated branch" design is implemented, not aspirational.
+- **Linear "AIT" supersedes the file-based kanban as the control plane.** `linear-source-of-truth.md` declares Linear AIT canonical and demotes `board.jsonl`/`kanban-schema.json` to an offline fallback cache; AIT-1 was actually driven to Done. (Caveat: the supersession is real but only half-propagated — see new work below.)
+
+**NEW mid-2026 SOTA adoptions recommended (per the verified findings):**
+
+- **Close the MCP blind spot (high).** The PreToolUse matcher was `Bash|Edit|Write|MultiEdit|NotebookEdit` only, so a destructive Supabase-MCP query or a Vercel/Cloudflare/Amplify-MCP deploy bypassed every gate. Add an `mcp__.*` PreToolUse entry, branch on `tool_name` for class-3 SQL (`tool_input.query/sql`) and class-5 deploy gating, mirror in `permissions.deny`, regression-cover in `_run_tests.py`. **→ Landed 2026-06.**
+- **Adopt native OS-level sandboxing as the default posture (high).** Demote the deny-list from sole control to defense-in-depth: enable CC's bash+filesystem isolation (workspace as only writable root, per-lane network egress allowlist excluding prod control planes) so Bash defaults deny-by-default.
+- **Move worker lanes onto the Claude Agent SDK (high).** Replace raw `claude -p --model` string-templating with a thin SDK runner to unlock session resume/fork (retry-on-FAIL), streamed structured output, and per-lane token/cost telemetry (no cost fields exist today); keep the deny-list and `verify.sh` PASS gate authoritative.
+- **Turn on prompt caching + heterogeneous model routing (high).** Mark the invariant worker-spec/five-irreversibles prefix as a cache breakpoint; wire real per-card routing validated against the kanban enum; pin dated model IDs (Opus 4.8 / Sonnet 4.6 / Haiku 4.5) in subagent frontmatter (**→ landed**); add a Haiku two-pass planner and a `context_tier` for 1M-window whole-repo cards.
+- **Make the AIT seam executable, not documentation (high).** Add the Linear MCP to `.mcp.json` (HTTP/OAuth, no hardcoded key), ship one tested dispatcher that reads/writes AIT and splits the MCP write-back from the shell spawn, backfill `repo:*`/`model:*` labels and `blockedBy` relations, add a first-class `Blocked` state, assign the status-back writer.
+- **Implement the real smoke check, distribute as a plugin, use background tasks (medium/low).** Wire the existing structural smoke into `verify.sh` for both dealer repos, then add a route-render smoke; package the harness as a semver'd plugin/marketplace bundle for cross-surface portability + version provenance; run long builds detached and encode build→verify→deploy as a bounded-retry workflow; adopt tool-search/deferred loading so MCP sprawl doesn't eat the context budget.
+
+For the reconciled target picture, see [../docs/architecture/unified-architecture.md](../docs/architecture/unified-architecture.md).

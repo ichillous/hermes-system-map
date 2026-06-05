@@ -10,14 +10,14 @@ Every tool available to this Hermes agent instance, categorized by function. For
 - **What**: Execute shell commands on the Linux host. Supports foreground (return when done), background (for servers/watchers), PTY (for interactive CLIs).
 - **When**: Every session — git operations, npm builds, API calls, file manipulation, process management.
 - **Frequency**: 10-50+ calls per session (highest volume tool).
-- **Limits**: 180s default timeout, 600s foreground max, 50KB stdout cap, `.app` TLD security scanner blocks certain domains.
+- **Limits**: 180s default timeout, 600s foreground max, 200KB stdout cap, `.app` TLD security scanner blocks certain domains.
 - **Pro tips**: Use `workdir` for per-command cwd. Background + `notify_on_complete` for long builds. PTY for Claude Code/Codex.
 
 ### `execute_code`
 - **What**: Run Python scripts with full `hermes_tools` import access (read_file, write_file, search_files, patch, terminal). Handles loops, filtering, conditional logic — anything that would require 3+ sequential tool calls.
 - **When**: Any multi-step data processing, file transformation, batch API calls, or conditional logic.
 - **Frequency**: 5-15 calls per session on complex tasks.
-- **Limits**: 5-minute timeout, 50KB stdout, max 50 tool calls per script, NO env var inheritance.
+- **Limits**: 5-minute timeout, 200KB stdout, max 50 tool calls per script, NO env var inheritance.
 - **Pro tips**: Use `from hermes_tools import terminal` to access shell env vars. Use `retry()` for transient failures.
 
 ### `patch`
