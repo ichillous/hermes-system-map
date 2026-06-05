@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Hermes Kanban",
+  "description": "File-based task board for the coordinator-first workspace. Consistent with the telemetry design's 'no DB, JSONL, grep/jq-queryable' principle. Live board is appended to /opt/data/kanban/board.jsonl; this file documents the card shape + the columns + a seed.",
+  "columns": ["Backlog", "Ready", "Doing", "Review", "Done", "Blocked"],
+  "column_rules": {
+    "Backlog": "Created by the planner or producer crons. Not yet schedulable.",
+    "Ready": "All `depends` are Done. Dispatcher may pull. WIP limit: 3 (matches delegate_task ceiling).",
+    "Doing": "A worker lane owns it. Holds `worktree` + `worker_pid`. Stale > 30m -> kanban-health flags.",
+    "Review": "Worker finished; advisory verifier verdict attached. Awaiting cherry-pick / human spot-check.",
+    "Done": "Merged to trunk. Holds final `commit` + `verdict`.",
+    "Blocked": "Hit a deny-list gate, missing credential, or 3 same-cause failures. Needs operator."
+  },
+  "card": {
+    "type": "object",
+    "required": ["id", "title", "repo", "column", "priority", "model", "acceptance"],
+    "properties": {
+      "id":        { "type": "string", "description": "stable slug, e.g. FRG-erd-01" },
+      "title":     { "type": "string" },
+      "repo":      { "type": "string", "enum": ["husnafe", "forge614-next", "J-and-F-Auto-Columbus", "nextjs-with-supabase", "hermes-system-map"] },
+      "column":    { "type": "string", "enum": ["Backlog", "Ready", "Doing", "Review", "Done", "Blocked"] },
+      "priority":  { "type": "integer", "minimum": 1, "maximum": 6 },
+      "model":     { "type": "string", "enum": ["claude-haiku-4-5", "claude-sonnet-4-6", "claude-opus-4-8"], "description": "boilerplate->haiku, standard->sonnet, hard/security/migration->opus" },
+      "acceptance":{ "type": "string", "description": "objective, verifier-checkable" },
+      "depends":   { "type": "array", "items": { "type": "string" }, "default": [] },
+      "worktree":  { "type": "string", "description": "set when column=Doing" },
+      "verdict":   { "type": "string", "enum": ["PASS", "FAIL", "PARTIAL", "PENDING"], "default": "PENDING" },
+      "commit":    { "type": "string" },
+      "notes":     { "type": "string", "description": "assumptions + 1st/2nd/3rd-order effects" },
+      "created":   { "type": "string", "format": "date-time" },
+      "updated":   { "type": "string", "format": "date-time" }
+    }
+  },
+  "seed": [
+    { "id": "FRG-claude-md", "title": "Create forge614-next CLAUDE.md", "repo": "forge614-next", "column": "Ready", "priority": 2, "model": "claude-sonnet-4-6", "acceptance": "CLAUDE.md with stable rules + pointers; mirrors husnafe style", "depends": [], "verdict": "PENDING" },
+    { "id": "JF-ci", "title": "Create J&F CI (build+typecheck+smoke)", "repo": "J-and-F-Auto-Columbus", "column": "Ready", "priority": 5, "model": "claude-sonnet-4-6", "acceptance": ".github/workflows/ci.yml green on a no-op PR; advisory (non-blocking) first", "depends": ["JF-smoke"], "verdict": "PENDING" },
+    { "id": "JF-smoke", "title": "Add J&F smoke test + test script", "repo": "J-and-F-Auto-Columbus", "column": "Backlog", "priority": 5, "model": "claude-sonnet-4-6", "acceptance": "package.json test script; one smoke test passes locally", "depends": [], "verdict": "PENDING" }
+  ]
+}

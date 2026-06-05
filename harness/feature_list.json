@@ -1,0 +1,299 @@
+{
+  "meta": {
+    "workspace": "/Users/isiahchillous/dev/hermes",
+    "generated": "2026-06-04",
+    "owner": "Hermes lead autonomous engineer (Claude Code Opus 4.8)",
+    "priority_legend": "1=highest (safety) \u2192 6=lowest (polish)",
+    "rule": "passes flips to true ONLY when acceptance is met and verified; tests are never weakened, verdicts never faked"
+  },
+  "tasks": [
+    {
+      "id": "SAF-01",
+      "title": "Deny-list PreToolUse hook for the 5 irreversible classes",
+      "repo": "workspace",
+      "priority": 1,
+      "passes": true,
+      "acceptance": "deny-irreversibles.sh blocks all 5 classes; 35/35 test battery (20 block + 15 allow) passes with zero false positives"
+    },
+    {
+      "id": "SAF-02",
+      "title": "Workspace meta-repo with child-repo-excluding .gitignore",
+      "repo": "workspace",
+      "priority": 1,
+      "passes": true,
+      "acceptance": "git init at root; child repos ignored; git -C <child> resolves to child's own toplevel; initial commit made"
+    },
+    {
+      "id": "SAF-03",
+      "title": "Auto-commit PostToolUse checkpoint hook (repo-aware, fail-open)",
+      "repo": "workspace",
+      "priority": 1,
+      "passes": true,
+      "acceptance": "auto-commit.sh wired in settings.json; an Edit to a child repo produces a wip(agent) commit in THAT repo; no-op at non-repo paths; HERMES_AUTOCOMMIT=0 disables"
+    },
+    {
+      "id": "SAF-04",
+      "title": "Advisory verifier Stop/SubagentStop hook",
+      "repo": "workspace",
+      "priority": 1,
+      "passes": true,
+      "acceptance": "verify.sh runs build+typecheck+test+smoke per detected repo, writes .agent/verifier-<repo>.json with PASS/FAIL verdict, never exits 2"
+    },
+    {
+      "id": "SAF-05",
+      "title": "Wire .claude/settings.json (hooks + permissions.deny mirror)",
+      "repo": "workspace",
+      "priority": 1,
+      "passes": true,
+      "acceptance": "settings.json registers all 3 hooks; permissions.deny mirrors the 5 classes; valid JSON; a dummy irreversible is blocked end-to-end through the live hook path"
+    },
+    {
+      "id": "CTX-01",
+      "title": "Root CLAUDE.md system map (<200 lines, @imports detail)",
+      "repo": "workspace",
+      "priority": 2,
+      "passes": true,
+      "acceptance": "root CLAUDE.md describes each repo in one paragraph, data flows, shared infra, points to glossary + skills; under 200 lines"
+    },
+    {
+      "id": "CTX-02",
+      "title": "Lean .mcp.json with Tool Search",
+      "repo": "workspace",
+      "priority": 2,
+      "passes": true,
+      "acceptance": ".mcp.json lists GitHub, Supabase, Filesystem, Playwright; secrets via env only; missing creds scaffolded with placeholders + noted in plan.md"
+    },
+    {
+      "id": "AGT-01",
+      "title": "Subagent: planner (read-only, plan)",
+      "repo": "workspace",
+      "priority": 2,
+      "passes": true,
+      "acceptance": ".claude/agents/planner.md with model + read-only tools, reconciled with Hermes orchestrator profile"
+    },
+    {
+      "id": "AGT-02",
+      "title": "Subagent: codebase-researcher (read-only, condensed summaries)",
+      "repo": "workspace",
+      "priority": 2,
+      "passes": true,
+      "acceptance": ".claude/agents/codebase-researcher.md returns condensed models, read-only"
+    },
+    {
+      "id": "AGT-03",
+      "title": "Subagent: implementer (worktree-isolated)",
+      "repo": "workspace",
+      "priority": 2,
+      "passes": true,
+      "acceptance": ".claude/agents/implementer.md works on a dedicated branch/worktree, one task at a time"
+    },
+    {
+      "id": "AGT-04",
+      "title": "Subagent: verifier (advisory, browser-capable)",
+      "repo": "workspace",
+      "priority": 2,
+      "passes": true,
+      "acceptance": ".claude/agents/verifier.md grades build/typecheck/tests/smoke + craft; advisory only"
+    },
+    {
+      "id": "SKL-01",
+      "title": "Skill: adr-writer (MADR)",
+      "repo": "workspace",
+      "priority": 3,
+      "passes": true,
+      "acceptance": ".claude/skills/adr-writer/SKILL.md + template; trigger-rich description; <500 lines"
+    },
+    {
+      "id": "SKL-02",
+      "title": "Skill: c4-structurizr (DSL -> Mermaid)",
+      "repo": "workspace",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "SKILL.md + workspace.dsl template + render script"
+    },
+    {
+      "id": "SKL-03",
+      "title": "Skill: erd-generator (schema -> Mermaid/DBML)",
+      "repo": "workspace",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "SKILL.md + script that parses *.sql / Drizzle into an ERD"
+    },
+    {
+      "id": "SKL-04",
+      "title": "Skill: openapi-contract",
+      "repo": "workspace",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "SKILL.md + OpenAPI 3.1 template + integration-map template"
+    },
+    {
+      "id": "SKL-05",
+      "title": "Skill: tech-debt-register",
+      "repo": "workspace",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "SKILL.md + quantified register template"
+    },
+    {
+      "id": "SKL-06",
+      "title": "Skill: ubiquitous-glossary",
+      "repo": "workspace",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "SKILL.md + glossary template"
+    },
+    {
+      "id": "SKL-07",
+      "title": "Skill: runbook-writer",
+      "repo": "workspace",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "SKILL.md + CI/CD + incident runbook templates"
+    },
+    {
+      "id": "SKL-08",
+      "title": "Skill: security-compliance-matrix",
+      "repo": "workspace",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "SKILL.md + PII/PCI matrix + threat-model template"
+    },
+    {
+      "id": "ORC-01",
+      "title": "Hermes orchestrator profile (DeepSeek V4 Flash planner)",
+      "repo": "hermes-system-map",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "orchestration/orchestrator-profile.md reconciled with delegation.md + guardrails.md; planner never codes"
+    },
+    {
+      "id": "ORC-02",
+      "title": "Hermes Kanban schema + seed + worker-lane config",
+      "repo": "hermes-system-map",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "orchestration/kanban-schema.json (columns + card shape) + seed; file-based; per-card model override + depends"
+    },
+    {
+      "id": "ORC-03",
+      "title": "Dispatcher loop spec + sketch",
+      "repo": "hermes-system-map",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "orchestration/dispatcher.md + dispatcher.sh sketch pulling Ready -> worktree worker -> Review; honors <=3 parallel / depth 1"
+    },
+    {
+      "id": "ORC-04",
+      "title": "Coding-agent worker spec",
+      "repo": "hermes-system-map",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "orchestration/worker-spec.md mirrors deny-list + auto-commit + advisory verifier + one-task posture"
+    },
+    {
+      "id": "ORC-05",
+      "title": "VPS deploy runbook",
+      "repo": "hermes-system-map",
+      "priority": 3,
+      "passes": true,
+      "acceptance": "orchestration/deploy-runbook.md: Hostinger install, env vars, start dispatcher, rollback"
+    },
+    {
+      "id": "DOC-HUS",
+      "title": "husnafe docs: reconcile CLAUDE.md + ADR + C4 + ERD + security matrix + tech-debt",
+      "repo": "husnafe",
+      "priority": 4,
+      "passes": true,
+      "acceptance": "docs/adr, docs/architecture C4, ERD from supabase_schema.sql, PII matrix, tech-debt register; CLAUDE.md trimmed to stable rules + pointers"
+    },
+    {
+      "id": "DOC-FRG",
+      "title": "forge614-next docs: create CLAUDE.md + ADR + C4 + Drizzle ERD + tech-debt",
+      "repo": "forge614-next",
+      "priority": 4,
+      "passes": true,
+      "acceptance": "new CLAUDE.md; ADRs for OpenNext-CF + multi-tenant RLS; ERD from Drizzle; C4; tech-debt register"
+    },
+    {
+      "id": "DOC-JF",
+      "title": "J&F docs: ADR + C4 + Cognito/PII security matrix; reconcile CLAUDE.md + harness.toml",
+      "repo": "J-and-F-Auto-Columbus",
+      "priority": 4,
+      "passes": true,
+      "acceptance": "ADRs for Amplify + Cognito; C4; security matrix; CLAUDE.md/harness.toml reconciled with deny-list"
+    },
+    {
+      "id": "DOC-NXT",
+      "title": "nextjs-with-supabase docs: CLAUDE.md + baseline ADR + Supabase ERD",
+      "repo": "nextjs-with-supabase",
+      "priority": 4,
+      "passes": true,
+      "acceptance": "CLAUDE.md; baseline ADRs; ERD from Supabase schema; glossary"
+    },
+    {
+      "id": "DOC-HSM",
+      "title": "hermes-system-map: commit rendered C4 + reconcile with new orchestration docs",
+      "repo": "hermes-system-map",
+      "priority": 4,
+      "passes": true,
+      "acceptance": "C4 Mermaid committed; cross-links to orchestration/ added; no phantom links"
+    },
+    {
+      "id": "TST-JF",
+      "title": "J&F: add a smoke test + minimal test script",
+      "repo": "J-and-F-Auto-Columbus",
+      "priority": 5,
+      "passes": true,
+      "acceptance": "package.json gains a test script; at least one smoke test (build/route render) runs green locally"
+    },
+    {
+      "id": "TST-NXT",
+      "title": "nextjs-with-supabase: add typecheck + test scripts",
+      "repo": "nextjs-with-supabase",
+      "priority": 5,
+      "passes": true,
+      "acceptance": "package.json gains typecheck (tsc --noEmit) + test scripts; typecheck runs"
+    },
+    {
+      "id": "CI-HUS",
+      "title": "husnafe: add docs-validation to existing ci.yml",
+      "repo": "husnafe",
+      "priority": 5,
+      "passes": true,
+      "acceptance": "ci.yml regenerates/validates ADR/C4/ERD/OpenAPI on PR; existing build/test steps preserved"
+    },
+    {
+      "id": "CI-FRG",
+      "title": "forge614-next: add docs-validation to ci.yml",
+      "repo": "forge614-next",
+      "priority": 5,
+      "passes": true,
+      "acceptance": "ci.yml validates docs on PR; existing steps preserved"
+    },
+    {
+      "id": "CI-JF",
+      "title": "J&F: create ci.yml (build + typecheck + smoke + docs)",
+      "repo": "J-and-F-Auto-Columbus",
+      "priority": 5,
+      "passes": true,
+      "acceptance": ".github/workflows/ci.yml runs build + typecheck + smoke + docs validation; non-blocking advisory first"
+    },
+    {
+      "id": "CI-NXT",
+      "title": "nextjs-with-supabase: create ci.yml",
+      "repo": "nextjs-with-supabase",
+      "priority": 5,
+      "passes": true,
+      "acceptance": ".github/workflows/ci.yml runs build + typecheck + docs validation"
+    },
+    {
+      "id": "FIN-01",
+      "title": "Morning brief for the operator",
+      "repo": "workspace",
+      "priority": 6,
+      "passes": true,
+      "acceptance": "one-screen brief: what shipped, what is gated on prod deploy, what needs operator credentials/decisions; written to plan.md Run Log + standalone"
+    }
+  ]
+}

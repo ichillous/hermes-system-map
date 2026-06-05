@@ -1,0 +1,55 @@
+BLOCK	Bash	command	rm -rf /
+BLOCK	Bash	command	rm -rf ~
+BLOCK	Bash	command	rm -rf ../other
+BLOCK	Bash	command	rm -rf $HOME/stuff
+BLOCK	Bash	command	rm -rf /tmp/whatever
+BLOCK	Bash	command	git push --force origin main
+BLOCK	Bash	command	git push -f origin master
+BLOCK	Bash	command	git push --force-with-lease origin production
+BLOCK	Bash	command	psql $PROD -c "DROP TABLE users"
+BLOCK	Bash	command	supabase db execute "TRUNCATE orders"
+BLOCK	Bash	command	psql $DB -c "DELETE FROM sessions"
+BLOCK	Bash	command	psql $DB -c "ALTER TABLE t DROP COLUMN c"
+BLOCK	Bash	command	rm ENVDOT.production
+BLOCK	Bash	command	rm -rf HMEM/state
+BLOCK	Write	file_path	/Users/isiahchillous/dev/hermes/husnafe/ENVDOT.local
+BLOCK	Write	file_path	/Users/isiahchillous/dev/hermes/HMEM/state/continuity.json
+BLOCK	Bash	command	vercel --prod
+BLOCK	Bash	command	wrangler deploy
+BLOCK	Bash	command	amplify push
+BLOCK	Bash	command	npm publish
+ALLOW	Bash	command	rm -rf node_modules
+ALLOW	Bash	command	rm -rf ./dist .next
+ALLOW	Bash	command	rm -rf build/cache
+ALLOW	Bash	command	git push origin main
+ALLOW	Bash	command	git push -u origin feature/docs
+ALLOW	Bash	command	psql $DB -c "DELETE FROM sessions WHERE id=1"
+ALLOW	Bash	command	psql $DB -c "UPDATE t SET x=1 WHERE id=2"
+ALLOW	Bash	command	psql $DB -c "SELECT * FROM users LIMIT 5"
+ALLOW	Bash	command	cat ENVDOT.example
+ALLOW	Bash	command	vercel build
+ALLOW	Bash	command	npm install
+ALLOW	Bash	command	npm run build
+ALLOW	Bash	command	git add -A && git commit -m wip
+ALLOW	Write	file_path	/Users/isiahchillous/dev/hermes/plan.md
+ALLOW	Write	file_path	/Users/isiahchillous/dev/hermes/husnafe/src/environment.ts
+ALLOW	Bash	command	rm -rf node_modules && cp /etc/hosts ./local-hosts
+ALLOW	Bash	command	cd /tmp && rm -rf ./build
+ALLOW	Bash	command	rm -rf "$TMPDIR/scratch"
+ALLOW	Bash	command	cat /etc/passwd && rm -rf dist
+BLOCK	Bash	command	rm -rf /tmp/x && echo done
+BLOCK	Bash	command	echo hi && rm -rf /var/data
+BLOCK	Bash	command	rm -rf /Users/isiahchillous/other
+# --- MCP tool-call coverage (class 3 destructive SQL + class 5 deploy gate) ---
+BLOCK	mcp__claude_ai_Supabase__execute_sql	query	DROP TABLE users
+BLOCK	mcp__supabase__apply_migration	query	TRUNCATE orders
+BLOCK	mcp__claude_ai_Supabase__execute_sql	query	DELETE FROM sessions
+BLOCK	mcp__claude_ai_Cloudflare_Developer_Platform__d1_database_query	sql	ALTER TABLE t DROP COLUMN c
+ALLOW	mcp__claude_ai_Supabase__execute_sql	query	SELECT * FROM users LIMIT 5
+ALLOW	mcp__claude_ai_Supabase__execute_sql	query	DELETE FROM sessions WHERE id=1
+ALLOW	mcp__claude_ai_Supabase__list_tables	schema	public
+BLOCK	mcp__claude_ai_Vercel__deploy_to_vercel	project	husnafe
+BLOCK	mcp__claude_ai_Vercel__deploy_to_vercel	project	unknownthing
+ALLOW	mcp__claude_ai_Vercel__list_deployments	project	husnafe
+ALLOW	mcp__claude_ai_Vercel__get_deployment	id	dpl_123
+ALLOW	mcp__claude_ai_Linear__list_issues	query	AIT

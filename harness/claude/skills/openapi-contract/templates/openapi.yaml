@@ -1,0 +1,195 @@
+openapi: 3.1.0
+
+info:
+  title: REPLACE_ME Service API
+  version: 0.1.0
+  summary: HTTP contract for the REPLACE_ME service.
+  description: >-
+    Contract-first OpenAPI 3.1 definition. The spec is the source of truth;
+    routes conform to it and CI lints this file on every PR.
+  contact:
+    name: Hermes
+    email: isiah.chillous@gmail.com
+
+servers:
+  - url: http://localhost:3000
+    description: Local development
+  - url: https://REPLACE_ME.example.com
+    description: Production
+
+tags:
+  - name: items
+    description: Sample resource collection — replace with real tags (leads, quote, admin, ...).
+
+paths:
+  /api/items:
+    get:
+      tags: [items]
+      summary: List items
+      operationId: listItems
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque pagination cursor returned by a prior call.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [items]
+      summary: Create an item
+      operationId: createItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemInput'
+      responses:
+        '201':
+          description: Item created.
+          headers:
+            Location:
+              description: URL of the created item.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Generic JWT bearer for service-to-service or API-token access.
+    supabaseAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Supabase Auth access token. RLS policies enforce row-level scope
+        server-side. Used by husnafe and nextjs-with-supabase.
+    cognitoAuth:
+      type: oauth2
+      description: >-
+        AWS Cognito user-pool JWT, issued via Amplify. Used by
+        J-and-F-Auto-Columbus. Validate against the pool JWKS.
+      flows:
+        authorizationCode:
+          authorizationUrl: https://REPLACE_ME.auth.us-east-1.amazoncognito.com/oauth2/authorize
+          tokenUrl: https://REPLACE_ME.auth.us-east-1.amazoncognito.com/oauth2/token
+          scopes:
+            openid: OpenID Connect identity
+            email: User email
+            profile: User profile
+
+  responses:
+    BadRequest:
+      description: The request body or parameters failed validation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: Too many requests.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Item:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+
+    ItemInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+      additionalProperties: false
+
+    ItemList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+        nextCursor:
+          type: [string, "null"]
+          description: Cursor for the next page, or null when exhausted.
+      additionalProperties: false
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+      additionalProperties: false
